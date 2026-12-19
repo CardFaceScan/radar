@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Radar de chasse</title>
+<meta name="claude:search" content="Radar de chasse au trésor pour enfants : un écran rond à grille verte montre la position de 7 objets cachés autour du joueur, grâce au GPS et à la boussole du téléphone. Un mode parent enregistre les cachettes, un mode chasse guide les enfants avec des points lumineux et un bip qui s'accélère. Ressemble à un radar portatif ou à un détecteur de jeu d'aventure.">
+<meta name="theme-color" content="#16211f">
+<style>
+:root{color-scheme:dark;--bg:#16211f;--ink:#eef3ee;--mute:#9fb3ad;--case:#e9ecea;--case2:#b9c0bd;--scr:#1f8a3c;--scr2:#145f29;--grid:#0b3d18;--blip:#fff36b;--hot:#ff5a3c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(circle at 50% 30%,#22322e,var(--bg) 70%);color:var(--ink);font:16px/1.5 "Nunito",system-ui,sans-serif;min-height:100dvh;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;color:#10201a;background:var(--case);font-weight:700}
+button:focus-visible{outline:3px solid var(--blip);outline-offset:2px}
+button:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+</head>
+<body>
+<style>
+main{max-width:520px;margin:0 auto;padding:18px 16px 32px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:34px;line-height:1.05;margin:4px 0 0;font-weight:900;letter-spacing:.5px}
+.sub{color:var(--mute);margin:0;text-align:center}
+.dev{position:relative;width:min(88vw,400px);aspect-ratio:1;margin-top:34px}
+.knob{position:absolute;left:50%;top:-30px;transform:translateX(-50%);width:30%;height:44px;border-radius:14px 14px 6px 6px;background:linear-gradient(#fff,var(--case2));box-shadow:0 3px 0 #8d9592;padding:0;min-height:0}
+.knob:active{transform:translateX(-50%) translateY(4px);box-shadow:none}
+.neck{position:absolute;left:50%;top:-10px;transform:translateX(-50%);width:40%;height:24px;border-radius:8px;background:var(--case2)}
+.ring{position:absolute;inset:0;border-radius:50%;background:linear-gradient(145deg,#fff,var(--case2) 60%,#8f9794);box-shadow:0 18px 40px #0008,inset 0 2px 3px #fff}
+canvas{position:absolute;inset:7%;width:86%;height:86%;border-radius:50%;background:var(--scr);box-shadow:inset 0 0 0 5px #6c7471,inset 0 0 30px #0007;touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}
+.row button{flex:1 1 140px}
+.go{background:var(--blip)}
+.found{background:var(--hot);color:#fff;font-size:20px;width:100%}
+.stat{font-size:14px;color:var(--mute);text-align:center;min-height:21px}
+.panel{width:100%;background:#0006;border-radius:18px;padding:14px}
+.slot{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #ffffff14}
+.slot:first-child{border:0}
+.ball{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#f3a01b 55%,#b85f05);display:grid;place-items:center;font-weight:900;color:#c4170c}
+.slot small{color:var(--mute);display:block;font-size:13px}
+.slot button{min-height:44px;padding:6px 12px;font-size:14px}
+.ok{background:#7be28f}
+.hide{display:none!important}
+.win{position:fixed;inset:0;background:#000c;display:grid;place-items:center;text-align:center;padding:24px;z-index:9}
+.win div{font-size:30px;font-weight:900;line-height:1.15}
+.win p{color:var(--mute)}
+.tiny{font-size:13px;color:var(--mute);text-align:center;margin:0}
+</style>
+<main>
+  <h1>Radar</h1>
+  <p class="sub" id="sub">Trouve les 7 boules cachées</p>
+
+  <div class="dev">
+    <div class="neck"></div>
+    <button class="knob" id="knob" aria-label="Zoom"></button>
+    <div class="ring"></div>
+    <canvas id="cv"></canvas>
+  </div>
+  <div class="stat" id="stat"></div>
+
+  <section id="home" class="row">
+    <button class="go" id="bHunt">Chasser</button>
+    <button id="bHide">Cacher (parent)</button>
+    <button id="bDemo">Démo</button>
+  </section>
+
+  <section id="hunt" class="row hide">
+    <button class="found" id="bFound" disabled>J'ai trouvé une boule !</button>
+    <button id="bSound">Son : oui</button>
+    <button id="bBack1">Menu</button>
+  </section>
+
+  <section id="hideP" class="panel hide">
+    <p class="tiny" id="acc">Recherche du signal GPS…</p>
+    <div id="slots"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="bReset">Tout effacer</button>
+      <button id="bBack2">Menu</button>
+    </div>
+  </section>
+
+  <p class="tiny" id="help">Touche l'écran ou le bouton du haut pour zoomer.</p>
+</main>
+
+<div class="win hide" id="win"><div><div id="winT">Les 7 boules sont réunies !</div><p>Bravo, chasseurs !</p><button class="go" id="bWin">Rejouer</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const KEY='radar7.v1';
+const ZOOMS=[15,40,100,300];
+let zi=1, mode='home', demo=false, sound=true;
+let me=null, acc=null, heading=null, hasCompass=false;
+let balls=load();               // [{lat,lon,found}|null] x7
+let demoBalls=[], demoMe={x:0,y:0};
+let sweep=0, lastBeep=0, wake=null, audio=null, rec=null;
+
+function load(){try{const b=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(b)&&b.length===7)return b}catch(e){}return Array(7).fill(null)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(balls))}catch(e){}}
+
+// --- géométrie : mètres est/nord entre deux points GPS
+function rel(a,b){const k=Math.PI/180;return{x:(b.lon-a.lon)*111320*Math.cos(a.lat*k),y:(b.lat-a.lat)*110540}}
+
+// --- GPS
+let geoOK=false;
+function startGeo(){
+  if(!('geolocation' in navigator)){geoFail();return}
+  navigator.geolocation.watchPosition(p=>{
+    geoOK=true;
+    const n={lat:p.coords.latitude,lon:p.coords.longitude};acc=p.coords.accuracy;
+    if(rec)rec.push({...n,acc});
+    if(!me||acc>40)me=n;
+    else{const a=acc<8?.45:.25;me={lat:me.lat+(n.lat-me.lat)*a,lon:me.lon+(n.lon-me.lon)*a}}
+    status();
+  },e=>geoFail(e),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function geoFail(){if(!geoOK){$('stat').textContent='GPS indisponible ici : utilise le mode Démo, ou ouvre la page en ligne sur le téléphone.';$('acc').textContent='GPS indisponible ici.'}}
+
+// --- boussole
+function onOri(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+  else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;
+  if(h==null)return;
+  const so=(screen.orientation&&screen.orientation.angle)||0;
+  h=(h+so+360)%360;
+  hasCompass=true;
+  if(heading==null)heading=h;else{let d=((h-heading+540)%360)-180;heading=(heading+d*.25+360)%360}
+}
+async function startCompass(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')return}}catch(e){return}
+  addEventListener('deviceorientationabsolute',onOri,true);
+  addEventListener('deviceorientation',onOri,true);
+}
+
+// --- son
+function beep(f=1900,d=.07){
+  if(!sound)return;
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}
+}
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+
+// --- positions relatives des boules (mètres, est/nord)
+function targets(){
+  if(demo)return demoBalls.map((b,i)=>({i,x:b.x-demoMe.x,y:b.y-demoMe.y,found:b.found}));
+  if(!me)return[];
+  return balls.map((b,i)=>b&&{i,...rel(me,b),found:b.found}).filter(Boolean);
+}
+function nearest(){let best=null;for(const t of targets()){if(t.found)continue;const d=Math.hypot(t.x,t.y);if(!best||d<best.d)best={...t,d}}return best}
+
+// --- dessin
+function size(){const r=cv.getBoundingClientRect(),p=devicePixelRatio||1;cv.width=r.width*p;cv.height=r.height*p}
+new ResizeObserver(size).observe(cv);
+
+function draw(t){
+  const W=cv.width,H=cv.height,R=W/2,cx=W/2,cy=H/2;
+  ctx.clearRect(0,0,W,H);
+  // fond
+  const g=ctx.createRadialGradient(cx,cy,R*.1,cx,cy,R);g.addColorStop(0,'#2aa64b');g.addColorStop(1,'#14692c');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // grille fixe
+  ctx.strokeStyle='#0b3d18';ctx.lineWidth=Math.max(1.5,W/220);
+  const step=W/8;
+  for(let k=step/2;k<W;k+=step){ctx.beginPath();ctx.moveTo(k,0);ctx.lineTo(k,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,k);ctx.lineTo(W,k);ctx.stroke()}
+  // balayage
+  if(mode!=='home'){
+    sweep=(sweep+.03)%(Math.PI*2);
+    const sg=ctx.createConicGradient?ctx.createConicGradient(sweep,cx,cy):null;
+    if(sg){sg.addColorStop(0,'#bfffcc55');sg.addColorStop(.12,'#bfffcc00');sg.addColorStop(1,'#bfffcc00');ctx.fillStyle=sg;ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fill()}
+  }
+  const rot=hasCompass&&heading!=null?heading*Math.PI/180:0;
+  const scale=(R*.92)/ZOOMS[zi];
+  // nord
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-rot);
+  ctx.fillStyle='#e7ffe9';ctx.font=`900 ${W/18}px Nunito,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('N',0,-R*.84);
+  // points
+  const pulse=.75+.25*Math.sin(t/180);
+  for(const b of targets()){
+    let x=b.x*scale,y=-b.y*scale,d=Math.hypot(x,y),edge=false;
+    if(d>R*.9){x*=R*.9/d;y*=R*.9/d;edge=true}
+    const r=(edge?W/70:W/38)*(b.found?.8:pulse);
+    ctx.beginPath();ctx.arc(x,y,r*1.9,0,7);ctx.fillStyle=b.found?'#ffffff10':'#fff36b33';ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=b.found?'#ffffff55':(edge?'#fff36b99':'#fff36b');ctx.fill();
+    if(mode==='hide'){ctx.fillStyle='#10201a';ctx.font=`900 ${W/30}px Nunito,sans-serif`;ctx.fillText(b.i+1,x,y+1)}
+  }
+  ctx.restore();
+  // joueur
+  ctx.fillStyle='#e8221b';ctx.beginPath();const s=W/30;ctx.moveTo(cx,cy-s*1.2);ctx.lineTo(cx-s*.8,cy+s*.7);ctx.lineTo(cx+s*.8,cy+s*.7);ctx.closePath();ctx.fill();
+  // échelle
+  ctx.fillStyle='#e7ffe9cc';ctx.font=`700 ${W/26}px Nunito,sans-serif`;ctx.textAlign='center';
+  if(mode!=='home')ctx.fillText(ZOOMS[zi]+' m',cx,cy+R*.82);
+  // reflet
+  const gl=ctx.createLinearGradient(0,0,W*.6,H*.6);gl.addColorStop(0,'#ffffff30');gl.addColorStop(1,'#ffffff00');
+  ctx.fillStyle=gl;ctx.beginPath();ctx.ellipse(cx-R*.25,cy-R*.35,R*.55,R*.32,-.6,0,7);ctx.fill();
+
+  // bip selon distance
+  if(mode==='hunt'){
+    const n=nearest();
+    if(n){const iv=Math.max(140,Math.min(2200,n.d*35));if(t-lastBeep>iv){lastBeep=t;beep(n.d<8?2400:1900)}}
+    const close=n&&n.d<=Math.max(6,(demo?0:(acc||0))*.8);
+    $('bFound').disabled=!close;
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// --- interface
+function status(){
+  if(mode==='home'){$('stat').textContent='';return}
+  if(demo){$('stat').textContent='Démo : glisse ton doigt pour te déplacer, touche l\'écran pour zoomer.'+(hasCompass?'':' (pas de boussole : le nord est en haut)');return}
+  const nb=balls.filter(Boolean).length,left=balls.filter(b=>b&&!b.found).length;
+  const a=acc!=null?`GPS ±${Math.round(acc)} m`:'Recherche du GPS…';
+  $('stat').textContent=mode==='hunt'?`${a} · ${left} boule${left>1?'s':''} à trouver`+(hasCompass?'':' · nord en haut'):`${a} · ${nb}/7 cachées`;
+  $('acc').textContent=acc==null?'Recherche du signal GPS…':(acc<=8?`Bon signal (±${Math.round(acc)} m)`:`Signal faible (±${Math.round(acc)} m) : attends un peu ou va à découvert`);
+}
+setInterval(status,1000);
+
+function show(m){
+  mode=m;
+  $('home').classList.toggle('hide',m!=='home');
+  $('hunt').classList.toggle('hide',m!=='hunt');
+  $('hideP').classList.toggle('hide',m!=='hide');
+  $('sub').textContent=m==='hide'?'Mode parent : enregistre chaque cachette':m==='hunt'?(demo?'Démo de chasse':'Trouve les 7 boules cachées'):'Trouve les 7 boules cachées';
+  if(m==='hide')renderSlots();
+  status();
+}
+
+function renderSlots(){
+  $('slots').innerHTML=balls.map((b,i)=>`<div class="slot"><div class="ball">${i+1}</div><div>Boule ${i+1}<small>${b?(b.found?'Trouvée':'Cachée ✓'):'Pas encore cachée'}</small></div><button data-i="${i}" class="${b?'ok':''}">${b?'Refaire':'Enregistrer ici'}</button></div>`).join('');
+}
+$('slots').addEventListener('click',e=>{
+  const bt=e.target.closest('button[data-i]');if(!bt||rec)return;
+  if(!geoOK){$('acc').textContent='Pas de GPS : impossible d\'enregistrer ici.';return}
+  const i=+bt.dataset.i;rec=[];bt.disabled=true;
+  let s=6;bt.textContent=`Ne bouge pas… ${s}`;
+  const tm=setInterval(()=>{s--;bt.textContent=`Ne bouge pas… ${s}`;if(s>0)return;clearInterval(tm);
+    const pts=rec.length?rec:[{...me,acc:acc||20}];rec=null;
+    let w=0,la=0,lo=0;for(const p of pts){const k=1/Math.max(1,p.acc)**2;w+=k;la+=p.lat*k;lo+=p.lon*k}
+    balls[i]={lat:la/w,lon:lo/w,found:false};save();beep(2600,.15);renderSlots();
+  },1000);
+});
+
+function zoom(){zi=(zi+ZOOMS.length-1)%ZOOMS.length;beep(1200,.05)}
+$('knob').onclick=zoom;
+$('bHunt').onclick=async()=>{demo=false;await startCompass();startGeo();keepAwake();if(!balls.some(Boolean)){$('stat').textContent='Aucune boule cachée : passe d\'abord par « Cacher (parent) ».'}show('hunt');beep(1900,.01)};
+$('bHide').onclick=async()=>{demo=false;await startCompass();startGeo();keepAwake();show('hide')};
+$('bDemo').onclick=async()=>{demo=true;await startCompass();demoMe={x:0,y:0};demoBalls=Array.from({length:7},()=>{const a=Math.random()*6.28,d=10+Math.random()*30;return{x:Math.cos(a)*d,y:Math.sin(a)*d,found:false}});zi=1;show('hunt');beep(1900,.01)};
+$('bBack1').onclick=$('bBack2').onclick=()=>{demo=false;show('home')};
+$('bSound').onclick=()=>{sound=!sound;$('bSound').textContent='Son : '+(sound?'oui':'non')};
+$('bReset').onclick=()=>{if($('bReset').dataset.c){balls=Array(7).fill(null);save();renderSlots();delete $('bReset').dataset.c;$('bReset').textContent='Tout effacer'}else{$('bReset').dataset.c=1;$('bReset').textContent='Confirmer l\'effacement'}};
+$('bFound').onclick=()=>{
+  const n=nearest();if(!n)return;
+  if(demo)demoBalls[n.i].found=true;else{balls[n.i].found=true;save()}
+  [0,120,240].forEach((d,k)=>setTimeout(()=>beep(1800+k*400,.12),d));
+  const left=demo?demoBalls.filter(b=>!b.found).length:balls.filter(b=>b&&!b.found).length;
+  if(left===0)$('win').classList.remove('hide');
+};
+$('bWin').onclick=()=>{$('win').classList.add('hide');if(demo)$('bDemo').onclick();else{balls=balls.map(b=>b&&{...b,found:false});save();show('hunt')}};
+
+// démo : glisser pour se déplacer
+let drag=null,tap=null;
+cv.addEventListener('pointerdown',e=>{tap={x:e.clientX,y:e.clientY,t:performance.now()};if(demo)drag={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointerup',e=>{if(tap&&mode!=='home'&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<12&&performance.now()-tap.t<500)zoom();tap=null});
+addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('pointermove',e=>{
+  if(!demo||!drag)return;
+  const r=cv.getBoundingClientRect(),m=ZOOMS[zi]/(r.width/2*.92);
+  let dx=-(e.clientX-drag.x)*m,dy=(e.clientY-drag.y)*m;
+  if(hasCompass&&heading!=null){const a=heading*Math.PI/180,x=dx*Math.cos(a)+dy*Math.sin(a),y=-dx*Math.sin(a)+dy*Math.cos(a);dx=x;dy=y}
+  demoMe.x+=dx;demoMe.y+=dy;drag={x:e.clientX,y:e.clientY};
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode!=='home')keepAwake()});
+show('home');
+}
+</script>
+</body>
+</html>
